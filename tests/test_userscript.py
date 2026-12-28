@@ -144,6 +144,17 @@ def run_version(browser, version, touch):
     (page.touchscreen.tap if touch else page.mouse.click)(20, box["y"] + box["height"] / 2)
     check(label + "click outside closes the panel", page.locator(".panel").is_hidden() and visible(".fab"))
     check(label + "that click reached Telegram", page.evaluate("clicks") > clicks_before)
+
+    # Hiding is off now, so hidden people can be picked again.
+    lists = lambda: {"global": store()["global"], "groups": store()["groups"]}
+    before = lists()
+    pick("#g1", "Everywhere")
+    check(label + "everywhere takes them out of their group", "-5" not in store()["groups"])
+    press(button("Undo"))
+    check(label + "undo brings the group entry back", lists() == before)
+    pick("#g3", "In this group")
+    check(label + "in this group takes them off the everywhere list",
+          store()["global"] == [] and len(store()["groups"]["-5"]["people"]) == 2)
     check(label + "no script errors", not errors)
     context.close()
 

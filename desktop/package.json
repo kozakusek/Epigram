@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Unofficial Windows app around Telegram Web that hides messages from people you choose",
   "author": "Epigram",
-  "license": "GPL-2.0-or-later",
+  "license": "GPL-3.0-or-later",
   "main": "src/main.js",
   "private": true,
   "scripts": {

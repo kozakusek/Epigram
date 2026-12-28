@@ -68,6 +68,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp userscript/epigram.user.js userscript/LICENSE-jsQR.txt files/
+          cp LICENSE files/LICENSE.txt
           (cd files && sha256sum -- * > SHA256SUMS.txt)
           gh release create "$GITHUB_REF_NAME" files/* --draft --verify-tag --title "Epigram $GITHUB_REF_NAME" \
             --notes "Unofficial. Opens the official Telegram Web and hides messages from people you choose."

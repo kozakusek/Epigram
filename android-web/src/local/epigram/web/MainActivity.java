@@ -91,11 +91,12 @@ public class MainActivity extends Activity {
     }
 
     private class Client extends WebViewClient {
-        // API 24+: only Telegram Web stays here, every other link goes to the browser.
+        // API 24+: only Telegram Web stays in the window, every other page goes to the browser.
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri uri = request.getUrl();
-            if (isTelegram(uri)) return false;
-            if (request.isForMainFrame() || request.hasGesture()) openOutside(uri);
+            // Frames inside the page, such as bot mini apps and video players, load as in a browser.
+            if (isTelegram(uri) || !request.isForMainFrame()) return false;
+            openOutside(uri);
             return true;
         }
 

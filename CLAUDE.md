@@ -16,8 +16,9 @@ README.md covers use, build and release. This file records decisions and open wo
 - Two kinds of lists: one per group, plus a global list.
 - No automatic sync between devices: it would need a server. Lists move by Export and Import:
   text, a `epigram-list.json` file, or a QR code scanned with the camera inside Epigram (owner's choice, 2026-12-28).
-- jsQR 1.4.0 (Apache-2.0) is bundled unchanged in `loadJsQR` at the end of the userscript, so the
-  combined work is GPL-3.0-or-later. The QR code maker above it is our own.
+- jsQR 1.4.0 (Apache-2.0) is bundled unchanged in `loadJsQR` at the end of the userscript. Apache-2.0
+  does not work with GPL-2.0, so the whole project moved from GPL-2.0-or-later to GPL-3.0-or-later
+  (owner's choice, 2026-12-28). The QR code maker above it is our own.
 - Everything stays on the device: no server, no analytics, no reading of message text.
 - Android must install without USB debugging or root.
 - Releases are drafts that the owner tests and publishes by hand.
