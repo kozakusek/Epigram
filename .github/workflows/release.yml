@@ -64,6 +64,16 @@ jobs:
         with:
           path: files
           merge-multiple: true
+      # The apps compare their own version with the newest release, so the tag must match them.
+      - name: Check that the tag matches the app versions
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          desktop=$(node -p "require('./desktop/package.json').version")
+          android=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' android-web/AndroidManifest.xml)
+          if [ "$tag" != "$desktop" ] || [ "$tag" != "$android" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME, desktop/package.json $desktop, AndroidManifest.xml $android: make them match"
+            exit 1
+          fi
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -71,4 +81,4 @@ jobs:
           cp LICENSE files/LICENSE.txt
           (cd files && sha256sum -- * > SHA256SUMS.txt)
           gh release create "$GITHUB_REF_NAME" files/* --draft --verify-tag --title "Epigram $GITHUB_REF_NAME" \
-            --notes "Unofficial. Opens the official Telegram Web and hides messages from people you choose."
+            --notes-file .github/release-notes.md

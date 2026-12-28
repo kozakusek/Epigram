@@ -19,8 +19,7 @@ FOREGROUND = re.sub(r"<rect [^>]*/>", "", SVG, count=1)
 FOREGROUND = FOREGROUND.replace('viewBox="0 0 512 512"', 'viewBox="-147 -151 803 803"', 1)
 
 ICONS = [
-    (SVG, 512, "desktop/src/icon.png"),  # window and tray
-    (SVG, 512, "desktop/build/icon.png"),  # Epigram.exe
+    (SVG, 512, "desktop/src/icon.png"),  # window, tray and Epigram.exe
     (SVG, 192, "android-web/res/mipmap-xxxhdpi/icon.png"),  # Android before 8
     (FOREGROUND, 432, "android-web/res/drawable-nodpi/icon_front.png"),  # Android 8 and newer
 ]

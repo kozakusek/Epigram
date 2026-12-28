@@ -53,9 +53,11 @@ python tests/test_userscript.py
 1. Once: add the secrets `KEYSTORE_BASE64` and `KEYSTORE_PASSWORD` under
    Settings > Secrets and variables > Actions.
 2. Raise the version in `desktop/package.json` and `android-web/AndroidManifest.xml`
-   (`versionCode` must go up every time, or Android refuses the update).
-3. Push a tag such as `v1.0.0`.
-4. Test the files in the draft release, then publish it.
+   (`versionCode` must go up every time, or Android refuses the update), and `@version` in the userscript.
+3. Push a tag with the same version, such as `v1.0.0`. The workflow refuses a tag that differs from the apps,
+   because the apps compare their version with the newest release.
+4. Test the files in the draft release, then publish it. Its text comes from `.github/release-notes.md`.
+   Once published, the apps show the new version, and script managers update the userscript.
 
 Keep the signing key out of the repository and keep a copy offline. Android only installs updates signed
 with the same key.

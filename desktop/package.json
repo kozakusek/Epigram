@@ -18,6 +18,7 @@
       "src/**/*"
     ],
     "win": {
+      "icon": "src/icon.png",
       "target": [
         {
           "target": "portable",

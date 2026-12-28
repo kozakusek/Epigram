@@ -1,7 +1,6 @@
 node_modules/
 dist/
 build/
-!desktop/build/
 desktop/src/preload.js
 *.apk
 *.keystore
@@ -13,5 +12,5 @@ epigram-signing-key*
 keystore-base64.txt
 password.txt
 
-# Notes for the AI assistant: kept local
+# Local working notes
 CLAUDE.md
