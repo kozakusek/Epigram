@@ -13,6 +13,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: pip install --break-system-packages playwright
       - run: python3 tests/test_userscript.py
