@@ -5,25 +5,38 @@ import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.widget.Toast;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.HashMap;
 import java.util.Map;
 
-/** What the page cannot do itself: keep the list for good and save files to Downloads. */
+/** What the page cannot do itself: keep the list for good, save files to Downloads, ask for new versions. */
 class Bridge {
     private static final Uri DOWNLOADS = Uri.parse("content://media/external/downloads");
+    // Published releases only: drafts never show here.
+    private static final String RELEASES_API = "https://api.github.com/repos/kozakusek/Epigram/releases/latest";
+    private static final long HOUR = 60L * 60 * 1000;
 
     private final Activity activity;
     private final String token;
     private final SharedPreferences prefs;
     private final Map<Integer, Download> open = new HashMap<>();
     private int nextId = 1;
+    private boolean asking;
+    private long failedAt;
 
     private static class Download {
         Uri uri;
@@ -110,5 +123,71 @@ class Bridge {
                 Toast.makeText(activity, text, Toast.LENGTH_LONG).show();
             }
         });
+    }
+
+    @JavascriptInterface
+    public String appVersion(String key) {
+        if (!token.equals(key)) return "";
+        try {
+            return activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).versionName;
+        } catch (PackageManager.NameNotFoundException e) {
+            return "";
+        }
+    }
+
+    /**
+     * The newest published version, such as "1.2.0", or "" if there is none. GitHub is asked at most once a
+     * day, on another thread; meanwhile this answers "wait" and the page asks again a little later.
+     */
+    @JavascriptInterface
+    public synchronized String latestVersion(String key) {
+        if (!token.equals(key)) return "";
+        long now = System.currentTimeMillis();
+        String known = prefs.getString("latestVersion", "");
+        if (now - prefs.getLong("versionChecked", 0) < 24 * HOUR || now - failedAt < HOUR) return known;
+        if (!asking) {
+            asking = true;
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    askGitHub();
+                }
+            }).start();
+        }
+        return "wait";
+    }
+
+    private void askGitHub() {
+        String version = null;
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(RELEASES_API).openConnection();
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(15000);
+            connection.setRequestProperty("Accept", "application/vnd.github+json");
+            int code = connection.getResponseCode();
+            if (code == 404) {
+                version = ""; // nothing is published yet
+            } else if (code == 200) {
+                ByteArrayOutputStream body = new ByteArrayOutputStream();
+                try (InputStream in = connection.getInputStream()) {
+                    byte[] buffer = new byte[8192];
+                    for (int n; (n = in.read(buffer)) > 0 && body.size() < 1000000; ) body.write(buffer, 0, n);
+                }
+                version = new JSONObject(body.toString("UTF-8")).optString("tag_name", "").replaceFirst("^v", "");
+            }
+        } catch (IOException | JSONException e) {
+            version = null;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+        synchronized (this) {
+            asking = false;
+            if (version == null) {
+                failedAt = System.currentTimeMillis(); // offline: try again in an hour
+            } else {
+                prefs.edit().putString("latestVersion", version).putLong("versionChecked", System.currentTimeMillis()).apply();
+            }
+        }
     }
 }

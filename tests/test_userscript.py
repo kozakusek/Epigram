@@ -24,6 +24,8 @@ window.EpigramBridge = {
   saveStart: (t, name) => { files[name] = { size: 0, ok: null }; window.current = name; return 1; },
   saveChunk: (t, id, data) => { files[current].size += atob(data).length; return true; },
   saveEnd: (t, id, ok) => { files[current].ok = ok; },
+  appVersion: (t) => t === 'token' ? '1.0.0' : '',
+  latestVersion: (t) => t === 'token' ? '1.1.0' : '',
 };"""
 # Version A's quote, as on the real page: the sender's name only, no ID.
 QUOTE_A = ('<div class="message-subheader"><div class="EmbeddedMessage"><div class="message-text">'
@@ -159,6 +161,65 @@ def run_version(browser, version, touch):
     context.close()
 
 
+# Telegram's main menu (☰), built when it opens, as K and A do. K keeps it open after a click on an
+# entry it does not know; A closes it after any click inside.
+MENU_K = """<div id="column-left"><div class="item-main"><div class="sidebar-header">
+  <button class="btn-menu-toggle" id="ham">menu</button></div></div></div>"""
+MENU_A = """<div id="LeftMainHeader"><div class="DropdownMenu"><button id="ham">menu</button></div></div>"""
+# With folders shown as a column, A puts ☰ there instead.
+MENU_A_FOLDERS = """<div id="FoldersSidebar"><div class="DropdownMenu"><button id="ham">menu</button></div></div>"""
+MAKE_MENU = {
+    "K": """ham.addEventListener('click', () => {
+      const open = document.querySelector('.btn-menu');
+      if (open) { open.remove(); return; }
+      document.body.insertAdjacentHTML('beforeend', '<div class="btn-menu active"><div class="btn-menu-item">'
+        + '<span class="btn-menu-item-text">Settings</span></div><div class="btn-menu-footer">v1</div></div>');
+    });""",
+    "A": """ham.addEventListener('click', () => {
+      document.body.insertAdjacentHTML('beforeend', '<div class="Menu"><div class="bubble menu-container">'
+        + '<div class="MenuItem">Settings</div><div class="footer">v1</div></div></div>');
+      const bubble = document.querySelector('.menu-container');
+      bubble.addEventListener('click', () => document.querySelector('.Menu').remove());
+      // A redraws the menu just after opening it, which throws out anything it did not make.
+      setTimeout(() => { bubble.innerHTML = '<div class="MenuItem">Settings</div><div class="footer">v1</div>'; }, 300);
+    });""",
+}
+
+
+def run_menu(browser, version, markup, where):
+    context = browser.new_context(viewport={"width": 800, "height": 800})
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.set_content(page_html(version) + markup)
+    page.evaluate(MAKE_MENU[version])
+    page.evaluate(STORE + SCRIPT)
+    label = f"menu {version} ({where}): "
+    page.locator(".fab").click()
+    page.get_by_text("Eye button at the edge of the chat").click()
+    page.get_by_role("button", name="Close", exact=True).click()
+    check(label + "eye can be turned off", page.locator(".fab").is_hidden())
+    page.locator("#ham").click()
+    entry = page.locator(".epigram-entry")
+    entry.wait_for()
+    page.wait_for_timeout(500)
+    check(label + "entry survives a redraw of the menu", entry.count() == 1)
+    check(label + "entry is last but before the footer",
+          entry.evaluate("e => e.nextElementSibling.className").endswith("footer"))
+    entry.click()
+    check(label + "entry opens the panel", page.locator(".panel").is_visible())
+    page.wait_for_timeout(100)
+    check(label + "Telegram's menu closes", page.locator(".btn-menu, .Menu").count() == 0)
+    check(label + "eye stays off", page.locator(".fab").is_hidden())
+    page.get_by_role("button", name="Close", exact=True).click()
+    page.evaluate("ham.replaceWith(Object.assign(ham.cloneNode(true)))")  # a menu Epigram cannot find
+    page.locator("#ham").click()
+    page.locator(".fab").wait_for(timeout=6000)
+    check(label + "eye comes back if the menu has no entry", page.locator(".toast").is_visible())
+    check(label + "no script errors", not errors)
+    context.close()
+
+
 def run_android_bridge(browser):
     context = browser.new_context(viewport={"width": 390, "height": 780}, has_touch=True, is_mobile=True)
     context.route("**/*", lambda route: route.fulfill(body=page_html("K"), content_type="text/html"))
@@ -172,12 +233,17 @@ def run_android_bridge(browser):
 
     load()
     check("bridge: one copy after a second injection", page.locator(".fab").count() == 1)
+    page.locator(".toast").get_by_text("Epigram 1.1.0 is out").wait_for()
+    check("bridge: a new version shows a dot on the eye", "news" in page.locator(".fab").get_attribute("class"))
+    page.get_by_role("button", name="Later", exact=True).tap()
     page.locator(".fab").tap()
     page.get_by_role("button", name="Pick a person from the chat").tap()
     page.locator("#g1 .message").tap()
     page.get_by_role("button", name="In this group").tap()
     load()
     check("bridge: list survives a restart", not page.locator("#g1").is_visible())
+    page.wait_for_timeout(300)
+    check("bridge: the new-version banner shows only once", page.locator(".toast").is_hidden())
     page.evaluate("""() => {
       const link = (size, name) => Object.assign(document.createElement('a'),
         { href: URL.createObjectURL(new Blob([new Uint8Array(size)])), download: name });
@@ -294,6 +360,9 @@ with sync_playwright() as playwright:
     for web_version in "KA":
         for with_touch in (False, True):
             run_version(chrome, web_version, with_touch)
+    run_menu(chrome, "K", MENU_K, "header")
+    run_menu(chrome, "A", MENU_A, "header")
+    run_menu(chrome, "A", MENU_A_FOLDERS, "folder column")
     run_android_bridge(chrome)
     run_transfer(chrome)
     chrome.close()

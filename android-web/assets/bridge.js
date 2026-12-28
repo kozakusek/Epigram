@@ -53,5 +53,18 @@
 
   const GM_getValue = (name, fallback) => bridge.getList(key) || fallback;
   const GM_setValue = (name, value) => bridge.setList(key, String(value));
+  // The app asks GitHub for the newest published version at most once a day, on another thread;
+  // while it asks, the answer is "wait".
+  const EPIGRAM_APP = {
+    version: bridge.appVersion(key),
+    latest: () => new Promise((resolve) => {
+      const ask = (tries) => {
+        const answer = bridge.latestVersion(key);
+        if (answer === 'wait' && tries < 24) setTimeout(() => ask(tries + 1), 5000);
+        else resolve(answer === 'wait' ? '' : answer);
+      };
+      ask(0);
+    }),
+  };
   /*%SCRIPT%*/
 })();

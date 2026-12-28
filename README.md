@@ -17,7 +17,8 @@ Epigram is unofficial and is not made or endorsed by Telegram. It opens the offi
 ## Use
 
 Click the crossed-out eye on the right edge > Pick a person from the chat, then choose
-In this group or Everywhere.
+In this group or Everywhere. If the eye is in the way, turn off "Eye button at the edge of the chat" in the
+panel; Telegram's menu (☰) > Hidden people opens it then.
 
 To move the list to another device, use Export on one and Import on the other. There are three ways:
 
@@ -26,6 +27,10 @@ To move the list to another device, use Export on one and Import on the other. T
 - **Text:** Export copies the list; paste it into Import > Add to list.
 
 Import adds to the list you already have. Very long lists do not fit in a QR code; use the file.
+
+The apps ask GitHub once a day whether a newer version is published, and then show a dot on the eye and a
+message once. Turn off "Tell me when a new version is out" in the panel to stop the check. Apart from that,
+Epigram talks to nobody but Telegram. In a browser, the script manager handles updates instead.
 
 Known limits: the Android app has no notifications, secret chats are not available, and hidden people
 still show in notifications, unread badges and the last message in the chat list.

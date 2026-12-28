@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Epigram for Telegram Web
 // @namespace    epigram
-// @version      3.1.0
+// @version      3.2.0
 // @description  Hides messages from people you choose, per group or everywhere. Unofficial. Works on Telegram Web K and A.
 // @license      GPL-3.0-or-later
 // @homepageURL  https://github.com/kozakusek/Epigram
@@ -84,6 +84,9 @@
       enabled: data.enabled !== false,
       stub: data.stub === true,
       top: typeof data.top === 'number' ? data.top : 0.5,
+      fab: data.fab !== false, // the eye at the edge of the chat; without it, Telegram's menu opens the panel
+      updates: data.updates !== false, // apps only: ask GitHub once a day for a newer version
+      seenUpdate: typeof data.seenUpdate === 'string' ? data.seenUpdate : '',
     };
   }
 
@@ -97,6 +100,9 @@
   }
 
   const state = load();
+  // Only the desktop and Android apps define EPIGRAM_APP (see "new versions" below).
+  const app = typeof EPIGRAM_APP === 'object' && EPIGRAM_APP ? EPIGRAM_APP : null;
+  let newVersion = null; // a newer published version, as "1.2.0"
 
   // ---------- hiding ----------
 
@@ -333,6 +339,10 @@
       cursor: pointer; touch-action: none; display: grid; place-items: center; box-shadow: 0 2px 10px #0006; }
     .fab:hover, .fab:focus-visible { background: #2f3e4dd9; }
     .fab svg { width: 20px; height: 20px; pointer-events: none; }
+    /* A new version is out: a small dot on the eye. */
+    .fab.news::after { content: ""; position: absolute; top: 5px; left: 5px; width: 8px; height: 8px;
+      border-radius: 50%; background: #6ab7f5; }
+    .news-row { margin: 10px 0 4px; padding: 0 0 0 12px; border-radius: 10px; background: #6ab7f526; font-size: 14px; }
     .panel { right: 12px; top: 50%; transform: translateY(-50%); width: min(340px, calc(100vw - 24px));
       max-height: 80vh; overflow: auto; padding: 16px; border-radius: 16px; box-shadow: 0 8px 32px #0008; }
     [hidden] { display: none !important; }
@@ -380,10 +390,16 @@
     }
     @media (prefers-reduced-motion: reduce) { input.moved, input.moved::before { animation: none; } }
     .two { display: flex; gap: 8px; margin-top: 8px; } .two .btn { flex: 1; }
-    .code { display: block; width: 100%; margin-top: 8px; border-radius: 10px; background: #000; }
     .overlay { position: fixed; inset: 0; z-index: 2147483001; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 8px; background: #000c; color: #fff; }
     .qr { width: min(92vw, calc(92vh - 110px)); height: auto; image-rendering: pixelated; }
+    /* Scanning: the camera fills the screen, with a square to aim at and the controls at the bottom. */
+    .overlay.scanning { justify-content: flex-end; padding-bottom: 24px; background: #000; }
+    .camera { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .aim { position: absolute; top: 45%; left: 50%; width: min(72vw, 60vh); aspect-ratio: 1; transform: translate(-50%, -50%);
+      border: 3px solid #ffffffd9; border-radius: 18px; box-shadow: 0 0 0 100vmax #0000008c; }
+    .scanning .empty, .scanning .btn { position: relative; max-width: 90vw; text-align: center; }
+    .scanning .empty { color: #fff; font-size: 15px; }
     textarea { width: 100%; height: 80px; margin-top: 8px; padding: 8px; border-radius: 10px;
       border: 1px solid #55636f; background: #17202a; color: #fff; font: 16px monospace; }
     .toast { left: 50%; bottom: 84px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px;
@@ -448,8 +464,16 @@
 
   function openPanel(open) {
     panel.hidden = !open;
-    fab.hidden = open;
-    if (open) render(); else stopScan();
+    showFab();
+    if (open) render(); else closeOverlay();
+  }
+
+  // The eye shows while the panel is closed, unless it was turned off; then Telegram's menu has an entry.
+  // If that entry could not be added, the eye comes back until the page reloads.
+  let fabNeeded = false;
+  function showFab() {
+    fab.hidden = !panel.hidden || !(state.fab || fabNeeded);
+    fab.classList.toggle('news', Boolean(newVersion));
   }
 
   let justMoved = null;
@@ -482,6 +506,8 @@
     panel.replaceChildren(
       el('div', { className: 'row' }, el('h2', { textContent: 'Hidden people' }),
         button('Close', () => openPanel(false))),
+      ...(newVersion ? [el('div', { className: 'row news-row' },
+        el('span', { textContent: `Epigram ${newVersion} is out` }), button('Get it', openRelease))] : []),
       button('Pick a person from the chat', () => setPicking(true), 'main'),
       ...(isEmpty ? [el('p', { className: 'empty', textContent: 'Nobody is hidden. Open a group and pick a person.' })] : []),
       ...(state.global.length ? [el('h3', { textContent: 'Everywhere' })] : []),
@@ -495,6 +521,14 @@
       el('hr'),
       toggle('Hiding is on', state.enabled, (v) => { state.enabled = v; update(); }),
       toggle('Leave a “Hidden message” note', state.stub, (v) => { state.stub = v; update(); }),
+      toggle('Eye button at the edge of the chat', state.fab, (v) => { state.fab = v; update(); }),
+      ...(state.fab ? [] : [el('p', { className: 'empty', textContent: 'Open this panel from Telegram’s menu (☰) > Hidden people.' })]),
+      ...(app ? [toggle('Tell me when a new version is out', state.updates, (v) => {
+        state.updates = v;
+        if (!v) newVersion = null;
+        update();
+        checkVersion();
+      })] : []),
       el('div', { className: 'two' }, button('Export', showExport), button('Import', showImport)),
       tools,
     );
@@ -611,18 +645,24 @@
     }));
     canvas.setAttribute('aria-label', 'QR code of the list');
     showTools();
-    overlay.replaceChildren(canvas,
+    showOverlay('QR code of the list', canvas,
       el('p', { className: 'empty', textContent: 'On the other device: Import > Scan a QR code.' }),
       button('Close', closeOverlay));
-    overlay.hidden = false;
   }
 
   const overlay = el('div', { className: 'overlay', hidden: true });
   overlay.setAttribute('role', 'dialog');
-  overlay.setAttribute('aria-label', 'QR code of the list');
-  overlay.addEventListener('click', closeOverlay);
+  // A click anywhere closes the QR code; the camera only closes with Stop, so a stray tap does not end a scan.
+  overlay.addEventListener('click', () => { if (!scan) closeOverlay(); });
   root.append(overlay);
+  function showOverlay(label, ...nodes) {
+    overlay.setAttribute('aria-label', label);
+    overlay.className = 'overlay';
+    overlay.replaceChildren(...nodes);
+    overlay.hidden = false;
+  }
   function closeOverlay() {
+    stopScan();
     overlay.hidden = true;
     overlay.replaceChildren();
   }
@@ -633,7 +673,8 @@
     }
   }, true);
 
-  // Scanning: frames from the camera go through jsQR until it finds a Epigram code.
+  // Scanning: the camera fills the screen until it sees an Epigram code. The system's own QR reader
+  // (BarcodeDetector, as on Android) copes with a screen far better than jsQR, which is the fallback.
   let scan = null;
   function stopScan() {
     if (!scan) return;
@@ -642,18 +683,45 @@
     scan = null;
   }
 
+  // Returns a function that reads the QR codes in the current picture of a video, as texts.
+  async function qrReader() {
+    try {
+      if (typeof BarcodeDetector === 'function' && (await BarcodeDetector.getSupportedFormats()).includes('qr_code')) {
+        const detector = new BarcodeDetector({ formats: ['qr_code'] });
+        return async (video) => (await detector.detect(video)).map((code) => code.rawValue);
+      }
+    } catch (e) { /* use jsQR */ }
+    const decode = jsQR || (jsQR = loadJsQR());
+    const frame = document.createElement('canvas');
+    const ctx = frame.getContext('2d', { willReadFrequently: true });
+    let turn = 0;
+    return (video) => {
+      // Full size keeps the squares of a long list apart; every other picture is halved, which smooths
+      // out the blur and stripes a camera picks up from a screen.
+      const width = Math.min(video.videoWidth, turn++ % 2 ? 960 : 1920);
+      frame.width = width;
+      frame.height = Math.round(video.videoHeight * width / video.videoWidth);
+      ctx.drawImage(video, 0, 0, frame.width, frame.height);
+      const found = decode(ctx.getImageData(0, 0, frame.width, frame.height).data, frame.width, frame.height,
+        { inversionAttempts: 'dontInvert' });
+      return found ? [found.data] : [];
+    };
+  }
+
   async function startScan() {
-    const video = el('video', { className: 'code', muted: true, playsInline: true });
+    const video = el('video', { className: 'camera', muted: true, playsInline: true });
     video.setAttribute('playsinline', '');
-    showTools(video, el('p', { className: 'empty', textContent: 'Point the camera at the QR code.' }),
-      button('Stop', () => showTools()));
+    const hint = el('p', { className: 'empty', textContent: 'Point the camera at the QR code.' });
+    showTools();
+    showOverlay('Scan a QR code', video, el('div', { className: 'aim' }), hint, button('Stop', closeOverlay));
+    overlay.classList.add('scanning');
     const session = scan = { stream: null, timer: 0 };
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: false,
         video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
     } catch (e) {
-      if (scan === session) { showTools(); toast('Could not open the camera'); }
+      if (scan === session) { closeOverlay(); toast('Could not open the camera'); }
       return;
     }
     if (scan !== session) { // stopped while the camera was starting
@@ -661,25 +729,31 @@
       return;
     }
     session.stream = stream;
+    // Phones often keep the focus where it was when the camera opened; a screen up close is then a blur.
+    const [track] = stream.getVideoTracks();
+    try {
+      const modes = (track.getCapabilities && track.getCapabilities().focusMode) || [];
+      if (modes.includes('continuous')) await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+    } catch (e) { /* the camera keeps its own focus */ }
     video.srcObject = stream;
     video.play().catch(() => {});
-    const decode = jsQR || (jsQR = loadJsQR());
-    const frame = document.createElement('canvas');
-    const ctx = frame.getContext('2d', { willReadFrequently: true });
+    const read = await qrReader();
+    const started = Date.now();
     const look = async () => {
       if (scan !== session) return;
-      if (video.videoWidth) {
-        frame.width = Math.min(video.videoWidth, 1920); // smaller frames lose the squares of a long list
-        frame.height = Math.round(video.videoHeight * frame.width / video.videoWidth);
-        ctx.drawImage(video, 0, 0, frame.width, frame.height);
-        const found = decode(ctx.getImageData(0, 0, frame.width, frame.height).data, frame.width, frame.height,
-          { inversionAttempts: 'dontInvert' });
-        if (found && found.data.startsWith(CODE_PREFIX)) {
-          showTools();
-          addLists(await readList(found.data));
-          return;
-        }
+      let texts = [];
+      try {
+        if (video.videoWidth) texts = await read(video);
+      } catch (e) { /* a picture that could not be read; try the next one */ }
+      if (scan !== session) return;
+      const text = texts.find((t) => t.startsWith(CODE_PREFIX));
+      if (text) {
+        closeOverlay();
+        addLists(await readList(text));
+        return;
       }
+      if (texts.length) hint.textContent = 'This QR code is not an Epigram list.';
+      else if (Date.now() - started > 10000) hint.textContent = 'Fill the square with the code and hold still. Closer or farther can help.';
       session.timer = setTimeout(look, 150);
     };
     look();
@@ -929,10 +1003,124 @@
     toastBox.hidden = true;
   }
 
+  // ---------- an entry in Telegram's main menu ----------
+  // Telegram builds its main menu (☰) each time it opens, and may put it anywhere in the page. So after
+  // a click on that button we wait for the open menu and add "Hidden people" at its end, dressed like
+  // Telegram's own entries. K: .btn-menu.active with .btn-menu-item; A: .menu-container with .MenuItem.
+  // If no menu shows within 4 seconds, the eye comes back until the page reloads.
+  // A puts ☰ in the header, or in the column of folders (#FoldersSidebar) when folders are shown there.
+  const MENU_BUTTON = '#column-left .sidebar-header .btn-menu-toggle, #LeftMainHeader .DropdownMenu, #FoldersSidebar .DropdownMenu';
+  let menuWait = 0;
+  function onMenuButton(event) {
+    const target = event.target instanceof Element ? event.target : null;
+    const toggle = target && target.closest(MENU_BUTTON);
+    if (!toggle || target.closest('.btn-menu, .Menu, .epigram-entry')) return;
+    const already = openMainMenu();
+    if (already && already.querySelector('.epigram-entry')) return; // this press closes the menu
+    cancelAnimationFrame(menuWait);
+    // The first menu after the page loads can take a while, and A redraws it after opening, which drops
+    // our entry. So the entry is put back on every frame until the menu closes.
+    const until = Date.now() + 4000;
+    let seen = false;
+    const find = () => {
+      const menu = openMainMenu();
+      if (menu) {
+        seen = true;
+        addEntry(menu, toggle);
+      } else if (seen) {
+        return; // closed
+      }
+      if (seen || Date.now() < until) menuWait = requestAnimationFrame(find);
+      else if (!state.fab && !fabNeeded) {
+        fabNeeded = true;
+        showFab();
+        toast('Epigram could not add itself to Telegram’s menu, so the eye button is back for now.');
+      }
+    };
+    menuWait = requestAnimationFrame(find);
+  }
+  // Touch screens may open the menu without a click, so the press itself counts too.
+  window.addEventListener('pointerup', onMenuButton, true);
+  window.addEventListener('click', onMenuButton, true);
+
+  function openMainMenu() {
+    const shown = (node) => node.offsetWidth > 0 && node.offsetHeight > 0;
+    const k = [...document.querySelectorAll('.btn-menu.active')].filter((m) => shown(m) && m.querySelector('.btn-menu-item'));
+    if (k.length) return k[k.length - 1];
+    const a = [...document.querySelectorAll('.menu-container')].filter((m) => shown(m) && m.querySelector('.MenuItem'));
+    return a.length ? a[a.length - 1] : null;
+  }
+
+  function addEntry(menu, toggle) {
+    if (menu.querySelector('.epigram-entry')) return;
+    const isK = menu.classList.contains('btn-menu');
+    const glyph = icon.cloneNode(true);
+    glyph.setAttribute('style', 'width: 1em; height: 1em; vertical-align: middle; pointer-events: none;');
+    const text = 'Hidden people' + (newVersion ? ' •' : '');
+    const entry = isK
+      ? el('div', { className: 'btn-menu-item rp-overflow epigram-entry', tabIndex: 0 },
+        el('span', { className: 'btn-menu-item-icon' }, glyph), el('span', { className: 'btn-menu-item-text', textContent: text }))
+      : el('div', { className: 'MenuItem compact epigram-entry', tabIndex: 0 }, el('i', { className: 'icon' }, glyph), text);
+    entry.setAttribute('role', 'menuitem');
+    const open = () => {
+      openPanel(true);
+      // A closes its menu on any click inside it; K keeps it open for an entry it does not know.
+      requestAnimationFrame(() => {
+        if (isK && menu.isConnected && menu.classList.contains('active')) toggle.click();
+      });
+    };
+    entry.addEventListener('click', open);
+    entry.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); }
+    });
+    const footer = isK ? menu.querySelector(':scope > .btn-menu-footer') : menu.querySelector(':scope > .footer');
+    menu.insertBefore(entry, footer);
+  }
+
+  // ---------- new versions, in the apps only ----------
+  // The desktop and Android apps pass EPIGRAM_APP: their version, and latest(), which asks GitHub for
+  // the newest published release at most once a day. Browsers update the script through the script
+  // manager (@updateURL), so the userscript itself asks nobody.
+  const RELEASES = 'https://github.com/kozakusek/Epigram/releases/latest';
+
+  function isNewer(version, than) {
+    const a = version.split('.').map(Number);
+    const b = String(than).split('.').map(Number);
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
+    }
+    return false;
+  }
+
+  async function checkVersion() {
+    if (!app || !state.updates) return;
+    let latest = null;
+    try { latest = await app.latest(); } catch (e) { return; }
+    if (!state.updates) return; // turned off while GitHub answered
+    const found = typeof latest === 'string' && /^\d+(\.\d+){0,3}$/.test(latest) && isNewer(latest, app.version) ? latest : null;
+    if (found === newVersion) return;
+    newVersion = found;
+    showFab();
+    render();
+    if (found && state.seenUpdate !== found) {
+      state.seenUpdate = found; // the banner shows once per version; the dot stays until the update
+      save();
+      toast(`Epigram ${found} is out`, [['Get it', () => { hideToast(); openRelease(); }], ['Later', hideToast]], 0);
+    }
+  }
+
+  // The apps send links that leave Telegram to the normal browser.
+  function openRelease() {
+    el('a', { href: RELEASES, target: '_blank', rel: 'noopener' }).click();
+  }
+
   if (typeof GM_registerMenuCommand === 'function') {
     GM_registerMenuCommand('Hidden people', () => openPanel(true));
   }
   placeFab();
+  showFab();
+  checkVersion();
+  setInterval(checkVersion, 3 * 60 * 60 * 1000); // the app itself asks GitHub at most once a day
   applyCss();
   // The observer runs before the new chat is painted, so hidden messages never flash.
   onPageChange();

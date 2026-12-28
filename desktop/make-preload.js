@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const script = fs.readFileSync(path.join(__dirname, '..', 'userscript', 'epigram.user.js'), 'utf8');
+const { version } = require('./package.json');
 // Runs in Telegram's own page. A click on a notification calls window.focus(), which does nothing while
 // the window is hidden in the tray, so both ask the app to show the window.
 const pageWorld = `(() => {
@@ -27,6 +28,8 @@ if (location.origin === 'https://web.telegram.org') {
   const GM_getValue = (key, fallback) => ipcRenderer.sendSync('list:get') || fallback;
   const GM_setValue = (key, value) => ipcRenderer.send('list:set', String(value));
   const GM_registerMenuCommand = (name, run) => ipcRenderer.on('list:open', run);
+  // The app asks GitHub for the newest published version, at most once a day (main.js).
+  const EPIGRAM_APP = { version: ${JSON.stringify(version)}, latest: () => ipcRenderer.invoke('version:latest') };
   window.addEventListener('DOMContentLoaded', () => {
 ${script}
   });
