@@ -4,6 +4,9 @@
 // @version      3.1.0
 // @description  Hides messages from people you choose, per group or everywhere. Unofficial. Works on Telegram Web K and A.
 // @license      GPL-3.0-or-later
+// @homepageURL  https://github.com/kozakusek/Epigram
+// @updateURL    https://github.com/kozakusek/Epigram/releases/latest/download/epigram.user.js
+// @downloadURL  https://github.com/kozakusek/Epigram/releases/latest/download/epigram.user.js
 // @match        https://web.telegram.org/*
 // @run-at       document-idle
 // @noframes
