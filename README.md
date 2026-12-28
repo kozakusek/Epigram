@@ -57,6 +57,5 @@ with the same key.
 
 ## License
 
-GPL-2.0-or-later. The userscript includes [jsQR](https://github.com/cozmo/jsQR) to read QR codes,
-under the Apache License 2.0 (`userscript/LICENSE-jsQR.txt`). Apache 2.0 works with GPL version 3
-but not version 2, so the script and the apps that include it are distributed under GPL-3.0-or-later.
+GPL-3.0-or-later (`LICENSE`). The userscript includes [jsQR](https://github.com/cozmo/jsQR) to read
+QR codes, under the Apache License 2.0 (`userscript/LICENSE-jsQR.txt`).

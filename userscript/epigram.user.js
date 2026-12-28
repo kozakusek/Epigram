@@ -3,7 +3,7 @@
 // @namespace    epigram
 // @version      3.1.0
 // @description  Hides messages from people you choose, per group or everywhere. Unofficial. Works on Telegram Web K and A.
-// @license      GPL-2.0-or-later
+// @license      GPL-3.0-or-later
 // @match        https://web.telegram.org/*
 // @run-at       document-idle
 // @noframes
@@ -198,7 +198,9 @@
 
   // chat = { id, name }, or null for everywhere
   function hide(person, chat) {
+    // A person is on one list at most: hiding in a group also takes them off the Everywhere list.
     unhide(person.id, chat ? chat.id : 'all', true);
+    if (chat) unhide(person.id, null, true);
     if (chat) {
       const group = state.groups[chat.id] || (state.groups[chat.id] = { name: chat.name, people: [] });
       group.name = chat.name;
@@ -281,8 +283,14 @@
     setPicking(false);
     const { chat } = person;
     const done = (where, text) => () => {
+      // Undo puts the lists back as they were: Everywhere also took the person out of their groups.
+      const before = JSON.stringify({ global: state.global, groups: state.groups });
       hide(person, where);
-      toast(text, [['Undo', () => { unhide(person.id, where ? where.id : null); hideToast(); }]]);
+      toast(text, [['Undo', () => {
+        Object.assign(state, cleanLists(JSON.parse(before)));
+        update();
+        hideToast();
+      }]]);
     };
     toast(`Hide ${person.name}?`, [
       ...(chat ? [['In this group', done(chat, `Hidden in this group: ${person.name}`)]] : []),
