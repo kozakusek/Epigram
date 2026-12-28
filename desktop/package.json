@@ -1,0 +1,38 @@
+{
+  "name": "epigram",
+  "productName": "Epigram",
+  "version": "1.0.0",
+  "description": "Unofficial Windows app around Telegram Web that hides messages from people you choose",
+  "author": "Epigram",
+  "license": "GPL-2.0-or-later",
+  "main": "src/main.js",
+  "private": true,
+  "scripts": {
+    "preload": "node make-preload.js",
+    "start": "npm run preload && electron .",
+    "dist": "npm run preload && electron-builder --publish never"
+  },
+  "build": {
+    "appId": "local.epigram.desktop",
+    "files": [
+      "src/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "Epigram.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}
