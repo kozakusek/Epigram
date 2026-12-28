@@ -23,7 +23,7 @@ jobs:
         run: npm ci
       - working-directory: desktop
         run: npm run dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows
           path: desktop/dist/Epigram.exe
@@ -46,7 +46,7 @@ jobs:
           test -n "$KEYSTORE" && test -n "$KEYSTORE_PASSWORD" || { echo "::error::Add the KEYSTORE_BASE64 and KEYSTORE_PASSWORD secrets, see README.md"; exit 1; }
           printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/epigram.keystore"
           KEYSTORE_FILE="$RUNNER_TEMP/epigram.keystore" sh android-web/build.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: android
           path: android-web/Epigram.apk
